@@ -1,12 +1,16 @@
-name: Build Waveshare RP2350 UF2
-on: [workflow_dispatch]
+name: Build Waveshare RP2350 & ESP32-S3-Zero Firmware (YubiKey5 Compat)
+on:
+  workflow_dispatch:
 
 jobs:
-  build:
+  build-rp2350:
+    name: Build RP2350-One & RP2350-Zero (.uf2)
     runs-on: ubuntu-latest
     steps:
       - name: Install ARM Toolchain & CMake
-        run: sudo apt-get update && sudo apt-get install -y cmake gcc-arm-none-eabi libnewlib-arm-none-eabi build-essential git
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake gcc-arm-none-eabi libnewlib-arm-none-eabi build-essential git
 
       - name: Checkout pico-fido
         uses: actions/checkout@v4
@@ -26,12 +30,51 @@ jobs:
             mkdir -p build_$board && cd build_$board
             PICO_SDK_PATH=$GITHUB_WORKSPACE/pico-sdk cmake .. -DPICO_BOARD=$board -DVIDPID=Yubikey5
             make -j$(nproc)
-            cp pico_fido.uf2 $GITHUB_WORKSPACE/pico_fido_${board}.uf2
+            cp pico_fido.uf2 $GITHUB_WORKSPACE/pico_fido_${board}_yk5.uf2
             cd $GITHUB_WORKSPACE
           done
 
-      - name: Upload UF2 Artifacts
+      - name: Upload RP2350 UF2 Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: waveshare-rp2350-uf2
+          name: waveshare-rp2350-yk5-uf2
           path: "*.uf2"
+
+  build-esp32s3:
+    name: Build Waveshare ESP32-S3-Zero (.bin)
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:v5.5.4
+    steps:
+      - name: Checkout pico-fido
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Create Waveshare ESP32-S3-Zero sdkconfig overlay
+        run: |
+          cat << 'EOF' > sdkconfig.waveshare_s3_zero
+          # 4MB Flash on Waveshare ESP32-S3-Zero
+          CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+          CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
+
+          # WS2812 RGB LED on GPIO 21
+          CONFIG_PICOKEYS_LED_GPIO=21
+          CONFIG_WS2812_LED_ENABLE=y
+          EOF
+
+      - name: Configure & Build ESP32-S3-Zero
+        run: |
+          idf.py -DVIDPID=Yubikey5 -DSDKCONFIG_DEFAULTS="pico-keys-sdk/config/esp32/sdkconfig.defaults;sdkconfig.waveshare_s3_zero" set-target esp32s3
+          idf.py all
+
+      - name: Merge Flash Binaries into Single Image
+        run: |
+          cd build
+          esptool.py --chip ESP32-S3 merge_bin -o $GITHUB_WORKSPACE/pico_fido_waveshare_esp32_s3_zero_yk5.bin @flash_args
+
+      - name: Upload ESP32-S3-Zero BIN Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: waveshare-esp32-s3-zero-yk5-bin
+          path: "pico_fido_waveshare_esp32_s3_zero_yk5.bin"
