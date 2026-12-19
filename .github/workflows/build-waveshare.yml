@@ -44,7 +44,7 @@ jobs:
     name: Build Waveshare ESP32-S3-Zero (.bin)
     runs-on: ubuntu-latest
     container:
-      image: espressif/idf:v5.5.4
+      image: espressif/idf:v5.5.7
     steps:
       - name: Checkout pico-fido
         uses: actions/checkout@v4
