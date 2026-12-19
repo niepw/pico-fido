@@ -24,7 +24,7 @@ jobs:
         run: |
           for board in waveshare_rp2350_one waveshare_rp2350_zero; do
             mkdir -p build_$board && cd build_$board
-            PICO_SDK_PATH=$GITHUB_WORKSPACE/pico-sdk cmake .. -DPICO_BOARD=$board
+            PICO_SDK_PATH=$GITHUB_WORKSPACE/pico-sdk cmake .. -DPICO_BOARD=$board -DVIDPID=Yubikey5
             make -j$(nproc)
             cp pico_fido.uf2 $GITHUB_WORKSPACE/pico_fido_${board}.uf2
             cd $GITHUB_WORKSPACE
