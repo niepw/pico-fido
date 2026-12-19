@@ -1,0 +1,37 @@
+name: Build Waveshare RP2350 UF2
+on: [workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install ARM Toolchain & CMake
+        run: sudo apt-get update && sudo apt-get install -y cmake gcc-arm-none-eabi libnewlib-arm-none-eabi build-essential git
+
+      - name: Checkout pico-fido
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Checkout pico-sdk
+        uses: actions/checkout@v4
+        with:
+          repository: raspberrypi/pico-sdk
+          path: pico-sdk
+          submodules: recursive
+
+      - name: Build RP2350-One & RP2350-Zero
+        run: |
+          for board in waveshare_rp2350_one waveshare_rp2350_zero; do
+            mkdir -p build_$board && cd build_$board
+            PICO_SDK_PATH=$GITHUB_WORKSPACE/pico-sdk cmake .. -DPICO_BOARD=$board
+            make -j$(nproc)
+            cp pico_fido.uf2 $GITHUB_WORKSPACE/pico_fido_${board}.uf2
+            cd $GITHUB_WORKSPACE
+          done
+
+      - name: Upload UF2 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: waveshare-rp2350-uf2
+          path: "*.uf2"
